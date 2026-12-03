@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DurianLeaf AI — Deteksi Penyakit Daun Durian</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ECFDF5',
+                            100: '#D1FAE5',
+                            500: '#10B981',
+                            600: '#059669',
+                            700: '#047857',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-100 selection:text-emerald-900">
+
+    <!-- Toast Notification Container (Pengganti alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal Pengaturan Endpoint API -->
+    <div id="api-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 transition-opacity">
+        <div class="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl max-w-md w-full p-6 transform transition-all">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-[#059669] flex items-center justify-center">
+                        <i class="ph ph-plugs-connected text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-slate-900 text-base">Pengaturan Endpoint API</h3>
+                        <p class="text-xs text-slate-500">Koneksi ke server inferensi Flask (.keras)</p>
+                    </div>
+                </div>
+                <button id="close-modal-btn" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+                    <i class="ph ph-x text-lg"></i>
+                </button>
+            </div>
+
+            <div class="py-4 space-y-4">
+                <div>
+                    <label for="api-url-input" class="block text-xs font-medium text-slate-700 mb-1.5">URL Endpoint Prediksi (POST)</label>
+                    <input type="url" id="api-url-input" value="http://127.0.0.1:5000/predict"
+                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all font-mono text-slate-700"
+                        placeholder="http://127.0.0.1:5000/predict">
+                </div>
+
+                <div class="bg-slate-50 rounded-xl p-3.5 border border-[#E2E8F0] text-xs text-slate-600 space-y-1.5">
+                    <p class="font-medium text-slate-800 flex items-center gap-1.5">
+                        <i class="ph ph-info text-[#059669] text-sm"></i>
+                        Spesifikasi Payload Backend Flask:
+                    </p>
+                    <p>• Request: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-700">multipart/form-data</code> dengan key <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-700">file</code></p>
+                    <p>• Response JSON: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-700">{"class": "sehat", "probabilities": {"bercak": 0.02, "hawar": 0.01, "sehat": 0.97}}</code></p>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                <button id="test-api-btn" class="px-4 py-2.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors flex items-center gap-1.5">
+                    <i class="ph ph-arrows-clockwise text-sm"></i>
+                    Cek Koneksi
+                </button>
+                <button id="save-api-btn" class="px-4 py-2.5 text-xs font-medium text-white bg-[#059669] hover:bg-[#047857] rounded-xl transition-colors shadow-xs">
+                    Simpan Pengaturan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header Minimalis -->
+    <header class="bg-white border-b border-[#E2E8F0] sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-4">
+            <!-- Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-[#059669] shadow-2xs shrink-0">
+                    <i class="ph-fill ph-leaf text-2xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">DurianLeaf AI</h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-[#059669] border border-emerald-200/60">
+                            v2.0
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 truncate">Deteksi Penyakit Daun Durian • Arsitektur MobileNetV2</p>
+                </div>
+            </div>
+
+            <!-- Status Koneksi Backend & Pengaturan -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div id="api-status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/80 transition-colors" title="Status koneksi ke API Flask lokal">
+                    <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span id="api-status-text" class="hidden md:inline">Mode Simulasi (API Offline)</span>
+                    <span id="api-status-text-mobile" class="md:hidden">Simulasi</span>
+                </div>
+
+                <button id="open-modal-btn" class="p-2.5 rounded-xl border border-[#E2E8F0] bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-2xs flex items-center gap-1.5 text-xs font-medium" title="Pengaturan Endpoint API">
+                    <i class="ph ph-gear text-base"></i>
+                    <span class="hidden sm:inline">API</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+        
+        <!-- Layout Utama 2 Kolom -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- KOLOM KIRI: Input Citra (5 Kolom pada Desktop) -->
+            <section class="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-6 space-y-5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-semibold text-slate-900">Input Citra Daun</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Unggah foto daun durian atau pilih sampel uji cepat</p>
+                    </div>
+                    <span class="text-[11px] font-mono text-slate-400 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/70">224×224 px</span>
+                </div>
+
+                <!-- Area Drag & Drop Upload -->
+                <div id="drop-zone" class="relative group cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#059669] bg-slate-50/60 hover:bg-emerald-50/30 transition-all duration-200 p-6 text-center flex flex-col items-center justify-center min-h-[260px]">
+                    <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" class="hidden">
+                    
+                    <!-- Placeholder Upload -->
+                    <div id="upload-placeholder" class="space-y-3 pointer-events-none">
+                        <div class="w-12 h-12 rounded-2xl bg-white border border-[#E2E8F0] shadow-2xs flex items-center justify-center mx-auto text-[#059669] group-hover:scale-105 transition-transform">
+                            <i class="ph ph-cloud-arrow-up text-2xl"></i>
+                        </div>
+                        <div class="space-y-1">
+                            <p class="text-sm font-medium text-slate-800">
+                                Seret & lepas foto daun di sini, atau <span class="text-[#059669] underline decoration-emerald-300 underline-offset-2">pilih file</span>
+                            </p>
+                            <p class="text-xs text-slate-400">Mendukung format JPG, PNG, atau WEBP (Maks. 10MB)</p>
+                        </div>
+                    </div>
+
+                    <!-- Pratinjau Gambar Berbingkai Rapi -->
+                    <div id="preview-wrapper" class="hidden w-full space-y-3">
+                        <div class="relative rounded-xl overflow-hidden border border-[#E2E8F0] bg-slate-900/5 aspect-square max-h-[260px] mx-auto shadow-inner flex items-center justify-center">
+                            <img id="image-preview" src="" alt="Pratinjau Daun Durian" class="w-full h-full object-contain">
+                            <div class="absolute top-2.5 left-2.5 bg-slate-900/70 backdrop-blur-xs text-white text-[11px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                                <i class="ph ph-image text-emerald-400"></i>
+                                <span id="file-name-label" class="max-w-[160px] truncate">daun_uji.png</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center justify-center gap-2 pt-1">
+                            <button type="button" id="change-img-btn" class="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs">
+                                <i class="ph ph-arrows-left-right text-sm"></i>
+                                Ganti Gambar
+                            </button>
+                            <button type="button" id="remove-img-btn" class="px-3.5 py-2 text-xs font-medium text-rose-600 bg-rose-50/70 border border-rose-200/70 hover:bg-rose-100/70 rounded-xl transition-colors flex items-center gap-1.5">
+                                <i class="ph ph-trash text-sm"></i>
+                                Hapus
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tombol Utama Analisis Citra Daun -->
+                <button type="button" id="analyze-btn" disabled
+                    class="w-full py-3.5 px-5 rounded-xl font-semibold text-sm text-white bg-[#059669] hover:bg-[#047857] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-all shadow-xs hover:shadow-md flex items-center justify-center gap-2 cursor-pointer">
+                    <i id="analyze-icon" class="ph ph-scan text-lg"></i>
+                    <svg id="analyze-spinner" class="hidden animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span id="analyze-btn-text">Analisis Citra Daun</span>
+                </button>
+
+                <!-- Divider -->
+                <div class="relative flex py-1 items-center">
+                    <div class="flex-grow border-t border-slate-100"></div>
+                    <span class="shrink mx-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">Sampel Citra Uji Cepat</span>
+                    <div class="flex-grow border-t border-slate-100"></div>
+                </div>
+
+                <!-- 3 Tombol Contoh Cepat (Canvas Generated) -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button type="button" data-sample="sehat" class="sample-btn group p-2.5 rounded-xl border border-[#E2E8F0] bg-slate-50/50 hover:bg-emerald-50/60 hover:border-emerald-300 transition-all text-left flex flex-col items-center gap-2">
+                        <div class="w-11 h-11 rounded-lg overflow-hidden border border-slate-200/80 bg-white shadow-2xs shrink-0">
+                            <img id="thumb-sample-sehat" alt="Sampel Daun Sehat" class="w-full h-full object-cover">
+                        </div>
+                        <span class="text-xs font-medium text-slate-700 group-hover:text-[#059669] text-center leading-tight">Daun Sehat</span>
+                    </button>
+
+                    <button type="button" data-sample="bercak" class="sample-btn group p-2.5 rounded-xl border border-[#E2E8F0] bg-slate-50/50 hover:bg-amber-50/60 hover:border-amber-300 transition-all text-left flex flex-col items-center gap-2">
+                        <div class="w-11 h-11 rounded-lg overflow-hidden border border-slate-200/80 bg-white shadow-2xs shrink-0">
+                            <img id="thumb-sample-bercak" alt="Sampel Bercak Daun" class="w-full h-full object-cover">
+                        </div>
+                        <span class="text-xs font-medium text-slate-700 group-hover:text-amber-700 text-center leading-tight">Bercak Daun</span>
+                    </button>
+
+                    <button type="button" data-sample="hawar" class="sample-btn group p-2.5 rounded-xl border border-[#E2E8F0] bg-slate-50/50 hover:bg-rose-50/60 hover:border-rose-300 transition-all text-left flex flex-col items-center gap-2">
+                        <div class="w-11 h-11 rounded-lg overflow-hidden border border-slate-200/80 bg-white shadow-2xs shrink-0">
+                            <img id="thumb-sample-hawar" alt="Sampel Hawar Daun" class="w-full h-full object-cover">
+                        </div>
+                        <span class="text-xs font-medium text-slate-700 group-hover:text-rose-700 text-center leading-tight">Hawar Daun</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- KOLOM KANAN: Hasil Diagnosis (7 Kolom pada Desktop) -->
+            <section class="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-6 min-h-[480px] flex flex-col justify-between">
+                
+                <!-- STATE A: Empty State (Sebelum Analisis) -->
+                <div id="result-empty-state" class="my-auto py-4 space-y-6">
+                    <div class="text-center max-w-md mx-auto space-y-2.5">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-50 border border-[#E2E8F0] flex items-center justify-center mx-auto text-slate-400">
+                            <i class="ph ph-stethoscope text-3xl"></i>
+                        </div>
+                        <h2 class="text-base sm:text-lg font-semibold text-slate-900">Siap Menganalisis Kesehatan Daun</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                            Unggah foto daun durian pada panel di sebelah kiri atau pilih salah satu sampel uji cepat untuk mendapatkan diagnosis dan rekomendasi agronomi.
+                        </p>
+                    </div>
+
+                    <!-- Panduan Pengambilan Foto Daun yang Baik -->
+                    <div class="bg-slate-50/80 rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 space-y-3.5">
+                        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                            <i class="ph-fill ph-camera text-[#059669] text-base"></i>
+                            Tips Pengambilan Foto untuk Akurasi Optimal
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div class="bg-white p-3 rounded-xl border border-slate-200/70 flex items-start gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-emerald-50 text-[#059669] flex items-center justify-center shrink-0 mt-0.5">
+                                    <i class="ph ph-sun text-base"></i>
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-slate-800">Pencahayaan Alami Merata</p>
+                                    <p class="text-slate-500 mt-0.5 leading-relaxed">Ambil foto di tempat terang tanpa bayangan gelap ekstrem.</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-white p-3 rounded-xl border border-slate-200/70 flex items-start gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-emerald-50 text-[#059669] flex items-center justify-center shrink-0 mt-0.5">
+                                    <i class="ph ph-corners-out text-base"></i>
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-slate-800">Fokus Satu Helai Daun</p>
+                                    <p class="text-slate-500 mt-0.5 leading-relaxed">Posisikan helai daun utama memenuhi 70–80% bingkai kamera.</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-white p-3 rounded-xl border border-slate-200/70 flex items-start gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                                    <i class="ph ph-lightning-slash text-base"></i>
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-slate-800">Hindari Pantulan Flash</p>
+                                    <p class="text-slate-500 mt-0.5 leading-relaxed">Kilauan lampu kilat pada daun basah dapat menyerupai bercak jamur.</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-white p-3 rounded-xl border border-slate-200/70 flex items-start gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                                    <i class="ph ph-hand-palm text-base"></i>
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-slate-800">Minimalkan Objek Tangan</p>
+                                    <p class="text-slate-500 mt-0.5 leading-relaxed">Hindari jari tangan menutupi permukaan daun agar fitur tidak terganggu.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STATE B: Hasil Diagnosis (Setelah Analisis) -->
+                <div id="result-content" class="hidden space-y-5">
+                    
+                    <!-- Header Kartu Hasil Utama -->
+                    <div id="diagnosis-banner" class="rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors">
+                        <div class="flex items-start sm:items-center gap-3.5">
+                            <div id="diagnosis-icon-box" class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-2xs">
+                                <i id="diagnosis-icon" class="ph-fill ph-check-circle text-2xl"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-medium uppercase tracking-wider opacity-75">Hasil Diagnosis</span>
+                                    <span id="diagnosis-severity-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full">Normal</span>
+                                </div>
+                                <h3 id="diagnosis-title" class="text-xl sm:text-2xl font-bold tracking-tight mt-0.5">Daun Sehat</h3>
+                                <p id="diagnosis-subtitle" class="text-xs opacity-80 mt-0.5">Jaringan klorofil normal tanpa indikasi infeksi patogen.</p>
+                            </div>
+                        </div>
+
+                        <!-- Confidence Score Pill -->
+                        <div class="bg-white/90 backdrop-blur-xs rounded-xl px-4 py-2.5 border border-black/5 text-left sm:text-right shrink-0">
+                            <p class="text-[11px] font-medium text-slate-500">Tingkat Keyakinan</p>
+                            <p id="diagnosis-confidence" class="text-2xl font-bold text-slate-900 tabular-nums">96.40%</p>
+                        </div>
+                    </div>
+
+                    <!-- Distribusi Probabilitas 3 Kelas -->
+                    <div class="space-y-3 bg-slate-50/70 rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Distribusi Probabilitas Kelas (Softmax)</h4>
+                            <span class="text-[11px] text-slate-400">3 Kelas Target</span>
+                        </div>
+
+                        <div class="space-y-3 pt-1">
+                            <!-- Bar 1: Daun Sehat -->
+                            <div class="space-y-1">
+                                <div class="flex justify-between text-xs font-medium">
+                                    <span class="text-slate-700 flex items-center gap-1.5">
+                                        <span class="w-2 h-2 rounded-full bg-[#059669]"></span>
+                                        Daun Sehat (<code class="text-[11px] text-slate-400">sehat</code>)
+                                    </span>
+                                    <span id="prob-text-sehat" class="font-semibold text-slate-800 tabular-nums">0.00%</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+                                    <div id="prob-bar-sehat" class="h-full bg-[#059669] rounded-full transition-all duration-700 ease-out" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Bar 2: Bercak Daun -->
+                            <div class="space-y-1">
+                                <div class="flex justify-between text-xs font-medium">
+                                    <span class="text-slate-700 flex items-center gap-1.5">
+                                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                                        Bercak Daun (<code class="text-[11px] text-slate-400">bercak</code>)
+                                    </span>
+                                    <span id="prob-text-bercak" class="font-semibold text-slate-800 tabular-nums">0.00%</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+                                    <div id="prob-bar-bercak" class="h-full bg-amber-500 rounded-full transition-all duration-700 ease-out" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Bar 3: Hawar Daun -->
+                            <div class="space-y-1">
+                                <div class="flex justify-between text-xs font-medium">
+                                    <span class="text-slate-700 flex items-center gap-1.5">
+                                        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                                        Hawar Daun (<code class="text-[11px] text-slate-400">hawar</code>)
+                                    </span>
+                                    <span id="prob-text-hawar" class="font-semibold text-slate-800 tabular-nums">0.00%</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+                                    <div id="prob-bar-hawar" class="h-full bg-rose-500 rounded-full transition-all duration-700 ease-out" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kotak Rekomendasi Penanganan Agronomi -->
+                    <div class="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5 space-y-2.5">
+                        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#059669]">
+                            <i class="ph-fill ph-first-aid-kit text-base"></i>
+                            Rekomendasi Penanganan Agronomi
+                        </div>
+                        <p id="agronomy-summary" class="text-xs sm:text-sm font-medium text-slate-800"></p>
+                        <ul id="agronomy-steps" class="space-y-1.5 text-xs text-slate-600 list-disc list-inside leading-relaxed"></ul>
+                    </div>
+
+                    <!-- Metadata Teknis Model -->
+                    <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <span><strong class="font-medium text-slate-700">Input:</strong> 224×224×3</span>
+                            <span><strong class="font-medium text-slate-700">Normalisasi:</strong> MobileNetV2 [-1, 1]</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-medium text-slate-700">Mode Inferensi:</span>
+                            <span id="inference-mode-tag" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium">Simulasi Visual</span>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+        </div>
+
+        <!-- BAGIAN BAWAH: Riwayat Pemindaian (Session History) -->
+        <section class="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+                        <i class="ph ph-clock-counter-clockwise text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-semibold text-slate-900">Riwayat Pemindaian Sesi Ini</h2>
+                        <p class="text-xs text-slate-500">Catatan hasil pengujian daun durian selama sesi browser berlangsung</p>
+                    </div>
+                </div>
+
+                <button type="button" id="clear-history-btn" class="hidden px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-rose-600 bg-slate-50 hover:bg-rose-50 border border-[#E2E8F0] hover:border-rose-200 rounded-xl transition-colors flex items-center gap-1.5">
+                    <i class="ph ph-trash text-sm"></i>
+                    Hapus Riwayat
+                </button>
+            </div>
+
+            <!-- Empty State Riwayat -->
+            <div id="history-empty" class="py-8 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/40">
+                <p class="text-xs text-slate-400">Belum ada riwayat pemindaian. Hasil analisis daun akan muncul secara otomatis di sini.</p>
+            </div>
+
+            <!-- Grid Kartu Riwayat -->
+            <div id="history-list" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+        </section>
+
+    </main>
+
+    <!-- Footer Minimalis -->
+    <footer class="border-t border-[#E2E8F0] bg-white mt-auto">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+            <p>DurianLeaf AI — Sistem Klasifikasi Penyakit Daun Durian Berbasis Transfer Learning</p>
+            <p class="font-mono text-[11px]">MobileNetV2 • TensorFlow / Keras</p>
+        </div>
+    </footer>
+
+    <!-- Canvas Tersembunyi untuk Pembuatan Sampel & Ekstraksi Fitur Warna -->
+    <canvas id="processing-canvas" width="224" height="224" class="hidden"></canvas>
+
+    <script>
+        /**
+         * ============================================================================
+         * DURIANLEAF AI — LOGIKA APLIKASI KLASIFIKASI PENYAKIT DAUN DURIAN
+         * ============================================================================
+         */
+
+        // State Global Aplikasi
+        const state = {
+            apiUrl: '/predict',
+            isApiOnline: false,
+            currentFile: null,
+            currentImageDataUrl: null,
+            currentFileName: '',
+            history: []
+        };
+
+        // Basis Pengetahuan Agronomi & Metadata Kelas
+        const CLASS_INFO = {
+            sehat: {
+                label: 'Daun Sehat',
+                code: 'sehat',
+                severity: 'Kondisi Optimal',
+                subtitle: 'Permukaan daun hijau merata tanpa gejala infeksi jamur atau bakteri.',
+                bannerClass: 'bg-emerald-50/80 border-emerald-200 text-emerald-950',
+                iconBoxClass: 'bg-[#059669] text-white',
+                badgeClass: 'bg-emerald-100 text-[#059669]',
+                icon: 'ph-check-circle',
+                summary: 'Tanaman dalam kondisi sehat. Pertahankan pemeliharaan rutin untuk menjaga ketahanan tanaman.',
+                steps: [
+                    'Lakukan pemupukan berimbang (NPK dan unsur mikro) sesuai fase pertumbuhan durian.',
+                    'Jaga sirkulasi udara tajuk pohon melalui pemangkasan ranting yang terlalu rimbun.',
+                    'Lakukan pemantauan rutin seminggu sekali terutama saat memasuki musim hujan.'
+                ]
+            },
+            bercak: {
+                label: 'Bercak Daun',
+                code: 'bercak',
+                severity: 'Perlu Penanganan',
+                subtitle: 'Terdeteksi lesi bercak nekrotik terlokalisasi (indikasi infeksi jamur Colletotrichum / Phomopsis).',
+                bannerClass: 'bg-amber-50/80 border-amber-200 text-amber-950',
+                iconBoxClass: 'bg-amber-500 text-white',
+                badgeClass: 'bg-amber-100 text-amber-800',
+                icon: 'ph-warning-circle',
+                summary: 'Segera lakukan sanitasi daun terinfeksi dan aplikasi fungisida preventif agar bercak tidak meluas.',
+                steps: [
+                    'Pangkas dan musnahkan (bakar/kubur) helai daun yang menunjukkan gejala bercak berat.',
+                    'Kurangi kelembapan berlebih di sekitar tajuk dan hindari penyiraman langsung ke daun pada sore hari.',
+                    'Aplikasikan fungisida berbahan aktif Mankozeb atau Klorotalonil sesuai dosis anjuran label.'
+                ]
+            },
+            hawar: {
+                label: 'Hawar Daun',
+                code: 'hawar',
+                severity: 'Tindakan Segera',
+                subtitle: 'Terdeteksi area nekrosis/mengering luas pada tepi atau permukaan daun (indikasi Rhizoctonia solani).',
+                bannerClass: 'bg-rose-50/80 border-rose-200 text-rose-950',
+                iconBoxClass: 'bg-rose-600 text-white',
+                badgeClass: 'bg-rose-100 text-rose-800',
+                icon: 'ph-warning-octagon',
+                summary: 'Infeksi hawar dapat menyebabkan gugur daun cepat. Diperlukan isolasi sanitasi dan pengendalian intensif.',
+                steps: [
+                    'Segera pangkas ranting dan daun yang mengering/terserang hawar hingga ke batas jaringan sehat.',
+                    'Bersihkan gulma serta serasah daun di bawah kanopi pohon yang menjadi sumber inokulum jamur.',
+                    'Semprotkan fungisida sistemik berbahan aktif Heksakonazol, Difenokonazol, atau Azoksistrobin secara merata.'
+                ]
+            }
+        };
+
+        // Referensi Elemen DOM
+        const els = {
+            apiStatusBadge: document.getElementById('api-status-badge'),
+            apiStatusDot: document.getElementById('api-status-dot'),
+            apiStatusText: document.getElementById('api-status-text'),
+            apiStatusTextMobile: document.getElementById('api-status-text-mobile'),
+            apiModal: document.getElementById('api-modal'),
+            apiUrlInput: document.getElementById('api-url-input'),
+            openModalBtn: document.getElementById('open-modal-btn'),
+            closeModalBtn: document.getElementById('close-modal-btn'),
+            testApiBtn: document.getElementById('test-api-btn'),
+            saveApiBtn: document.getElementById('save-api-btn'),
+            dropZone: document.getElementById('drop-zone'),
+            fileInput: document.getElementById('file-input'),
+            uploadPlaceholder: document.getElementById('upload-placeholder'),
+            previewWrapper: document.getElementById('preview-wrapper'),
+            imagePreview: document.getElementById('image-preview'),
+            fileNameLabel: document.getElementById('file-name-label'),
+            changeImgBtn: document.getElementById('change-img-btn'),
+            removeImgBtn: document.getElementById('remove-img-btn'),
+            analyzeBtn: document.getElementById('analyze-btn'),
+            analyzeIcon: document.getElementById('analyze-icon'),
+            analyzeSpinner: document.getElementById('analyze-spinner'),
+            analyzeBtnText: document.getElementById('analyze-btn-text'),
+            resultEmptyState: document.getElementById('result-empty-state'),
+            resultContent: document.getElementById('result-content'),
+            diagnosisBanner: document.getElementById('diagnosis-banner'),
+            diagnosisIconBox: document.getElementById('diagnosis-icon-box'),
+            diagnosisIcon: document.getElementById('diagnosis-icon'),
+            diagnosisSeverityBadge: document.getElementById('diagnosis-severity-badge'),
+            diagnosisTitle: document.getElementById('diagnosis-title'),
+            diagnosisSubtitle: document.getElementById('diagnosis-subtitle'),
+            diagnosisConfidence: document.getElementById('diagnosis-confidence'),
+            probTextSehat: document.getElementById('prob-text-sehat'),
+            probBarSehat: document.getElementById('prob-bar-sehat'),
+            probTextBercak: document.getElementById('prob-text-bercak'),
+            probBarBercak: document.getElementById('prob-bar-bercak'),
+            probTextHawar: document.getElementById('prob-text-hawar'),
+            probBarHawar: document.getElementById('prob-bar-hawar'),
+            agronomySummary: document.getElementById('agronomy-summary'),
+            agronomySteps: document.getElementById('agronomy-steps'),
+            inferenceModeTag: document.getElementById('inference-mode-tag'),
+            historyEmpty: document.getElementById('history-empty'),
+            historyList: document.getElementById('history-list'),
+            clearHistoryBtn: document.getElementById('clear-history-btn'),
+            canvas: document.getElementById('processing-canvas')
+        };
+
+        /**
+         * Menampilkan notifikasi toast non-blocking (pengganti alert)
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-slate-900 text-white border-emerald-500/40',
+                warning: 'bg-slate-900 text-white border-amber-500/40',
+                error: 'bg-rose-950 text-white border-rose-500/40',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+
+            const icons = {
+                success: 'ph-check-circle text-emerald-400',
+                warning: 'ph-warning text-amber-400',
+                error: 'ph-x-circle text-rose-400',
+                info: 'ph-info text-sky-400'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-medium transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i class="ph-fill ${icons[type] || icons.info} text-base shrink-0"></i>
+                <span class="leading-snug">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        /**
+         * Menggambar sampel citra daun durian realistis menggunakan HTML5 Canvas
+         */
+        function generateSyntheticLeafSample(type) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 224;
+            canvas.height = 224;
+            const ctx = canvas.getContext('2d');
+
+            // Latar belakang alami lembut (soft botanical backdrop)
+            const bgGrad = ctx.createLinearGradient(0, 0, 224, 224);
+            bgGrad.addColorStop(0, '#F1F5F9');
+            bgGrad.addColorStop(1, '#E2E8F0');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, 224, 224);
+
+            // Tangkai daun
+            ctx.beginPath();
+            ctx.moveTo(112, 18);
+            ctx.quadraticCurveTo(110, 32, 112, 42);
+            ctx.strokeStyle = '#654321';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // Bentuk helai daun durian (memanjang lancip / oblong-lanceolate)
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(112, 36);
+            ctx.bezierCurveTo(164, 52, 168, 152, 112, 198);
+            ctx.bezierCurveTo(56, 152, 60, 52, 112, 36);
+            ctx.closePath();
+
+            // Gradasi warna dasar daun sesuai kelas
+            const leafGrad = ctx.createLinearGradient(60, 40, 164, 195);
+            if (type === 'sehat') {
+                leafGrad.addColorStop(0, '#22C55E');
+                leafGrad.addColorStop(0.5, '#15803D');
+                leafGrad.addColorStop(1, '#166534');
+            } else if (type === 'bercak') {
+                leafGrad.addColorStop(0, '#4D7C0F');
+                leafGrad.addColorStop(0.6, '#3F6212');
+                leafGrad.addColorStop(1, '#365314');
+            } else {
+                // Hawar daun: menguning dan mengering kecokelatan
+                leafGrad.addColorStop(0, '#65A30D');
+                leafGrad.addColorStop(0.45, '#CA8A04');
+                leafGrad.addColorStop(1, '#78350F');
+            }
+
+            ctx.fillStyle = leafGrad;
+            ctx.fill();
+            ctx.clip(); // Batasi gambar gejala agar tetap di dalam bentuk daun
+
+            // Tulang daun utama (midrib)
+            ctx.beginPath();
+            ctx.moveTo(112, 36);
+            ctx.lineTo(112, 198);
+            ctx.strokeStyle = type === 'hawar' ? 'rgba(254, 240, 138, 0.55)' : 'rgba(187, 247, 208, 0.55)';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Tulang daun lateral menyirip
+            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = type === 'hawar' ? 'rgba(254, 240, 138, 0.35)' : 'rgba(187, 247, 208, 0.35)';
+            for (let y = 55; y <= 175; y += 16) {
+                ctx.beginPath();
+                ctx.moveTo(112, y);
+                ctx.quadraticCurveTo(132, y - 4, 152, y - 12);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(112, y);
+                ctx.quadraticCurveTo(92, y - 4, 72, y - 12);
+                ctx.stroke();
+            }
+
+            // Tambahkan pola gejala penyakit spesifik
+            if (type === 'bercak') {
+                // Bintik-bintik bercak cokelat gelap dengan halo kuning
+                const spots = [
+                    [92, 72, 6], [130, 84, 7], [98, 105, 8], [126, 118, 6],
+                    [88, 134, 7], [134, 142, 8], [105, 156, 6], [120, 66, 5],
+                    [95, 168, 5], [122, 174, 6], [85, 95, 4], [138, 110, 5]
+                ];
+                spots.forEach(([cx, cy, r]) => {
+                    // Halo klorosis kekuningan
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r + 3.5, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(234, 179, 8, 0.45)';
+                    ctx.fill();
+
+                    // Inti nekrosis cokelat tua
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fillStyle = '#451A03';
+                    ctx.fill();
+                });
+            } else if (type === 'hawar') {
+                // Area hawar luas (blight) di ujung dan tepi daun
+                ctx.beginPath();
+                ctx.moveTo(60, 125);
+                ctx.bezierCurveTo(95, 115, 130, 135, 165, 118);
+                ctx.lineTo(165, 205);
+                ctx.lineTo(60, 205);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(120, 53, 15, 0.88)';
+                ctx.fill();
+
+                // Gradasi kuning batas infeksi hawar
+                ctx.beginPath();
+                ctx.moveTo(60, 112);
+                ctx.bezierCurveTo(95, 102, 130, 122, 165, 105);
+                ctx.lineTo(165, 125);
+                ctx.bezierCurveTo(130, 140, 95, 120, 60, 130);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(202, 138, 4, 0.75)';
+                ctx.fill();
+
+                // Bercak kering tambahan di bagian atas
+                ctx.beginPath();
+                ctx.ellipse(136, 76, 14, 22, 0.3, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(113, 63, 18, 0.82)';
+                ctx.fill();
+            }
+
+            ctx.restore();
+            return canvas.toDataURL('image/png');
+        }
+
+        /**
+         * Inisialisasi thumbnail 3 sampel uji cepat saat halaman dimuat
+         */
+        function initSampleThumbnails() {
+            ['sehat', 'bercak', 'hawar'].forEach(type => {
+                const dataUrl = generateSyntheticLeafSample(type);
+                const imgEl = document.getElementById(`thumb-sample-${type}`);
+                if (imgEl) imgEl.src = dataUrl;
+            });
+        }
+
+        /**
+         * Memperbarui indikator status koneksi API pada Header
+         */
+        function updateApiStatusUI(isOnline) {
+            state.isApiOnline = isOnline;
+            if (isOnline) {
+                els.apiStatusBadge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-[#059669] border border-emerald-200 transition-colors';
+                els.apiStatusDot.className = 'w-2 h-2 rounded-full bg-[#059669]';
+                els.apiStatusText.textContent = 'API Flask Terhubung';
+                els.apiStatusTextMobile.textContent = 'API Aktif';
+            } else {
+                els.apiStatusBadge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/80 transition-colors';
+                els.apiStatusDot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+                els.apiStatusText.textContent = 'Mode Simulasi (API Offline)';
+                els.apiStatusTextMobile.textContent = 'Simulasi';
+            }
+        }
+
+        /**
+         * Mengecek ketersediaan server Flask lokal secara ringan
+         */
+        async function checkApiHealth(notify = false) {
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 1800);
+                // Coba ping root atau endpoint health jika tersedia
+                const baseUrl = new URL(state.apiUrl).origin;
+                const response = await fetch(baseUrl, { method: 'GET', signal: controller.signal });
+                clearTimeout(timeoutId);
+                
+                // Jika server merespons (status apa pun selain network error), tandai online
+                updateApiStatusUI(true);
+                if (notify) showToast('Berhasil terhubung ke server API Flask lokal.', 'success');
+                return true;
+            } catch (err) {
+                updateApiStatusUI(false);
+                if (notify) showToast('Server API lokal tidak terjangkau. Menggunakan Mode Simulasi Pratinjau.', 'warning');
+                return false;
+            }
+        }
+
+        /**
+         * Memuat gambar ke area pratinjau
+         */
+        function setPreviewImage(dataUrl, fileName, fileObject = null) {
+            state.currentImageDataUrl = dataUrl;
+            state.currentFileName = fileName;
+            state.currentFile = fileObject;
+
+            els.imagePreview.src = dataUrl;
+            els.fileNameLabel.textContent = fileName;
+            els.uploadPlaceholder.classList.add('hidden');
+            els.previewWrapper.classList.remove('hidden');
+            els.analyzeBtn.disabled = false;
+        }
+
+        /**
+         * Mereset input citra kembali ke kondisi kosong
+         */
+        function resetImageInput() {
+            state.currentFile = null;
+            state.currentImageDataUrl = null;
+            state.currentFileName = '';
+            els.fileInput.value = '';
+            els.imagePreview.src = '';
+            els.previewWrapper.classList.add('hidden');
+            els.uploadPlaceholder.classList.remove('hidden');
+            els.analyzeBtn.disabled = true;
+        }
+
+        /**
+         * Konversi DataURL menjadi objek File (Blob) agar dapat dikirim via FormData ke Flask
+         */
+        async function dataUrlToFile(dataUrl, filename) {
+            const res = await fetch(dataUrl);
+            const blob = await res.blob();
+            return new File([blob], filename, { type: blob.type || 'image/png' });
+        }
+
+        /**
+         * Mode Fallback Cerdas: Analisis distribusi piksel warna pada Canvas (224x224)
+         */
+        function runVisualSimulation(imgElement) {
+            return new Promise((resolve) => {
+                const ctx = els.canvas.getContext('2d');
+                ctx.clearRect(0, 0, 224, 224);
+                ctx.drawImage(imgElement, 0, 0, 224, 224);
+
+                const imageData = ctx.getImageData(0, 0, 224, 224).data;
+                let leafPixels = 0;
+                let healthyGreen = 0;
+                let darkBrownSpot = 0;
+                let yellowBrownBlight = 0;
+
+                for (let i = 0; i < imageData.length; i += 4) {
+                    const r = imageData[i];
+                    const g = imageData[i + 1];
+                    const b = imageData[i + 2];
+
+                    // Abaikan piksel latar belakang terang/abu-abu netral (seperti #F1F5F9 / #E2E8F0)
+                    const maxC = Math.max(r, g, b);
+                    const minC = Math.min(r, g, b);
+                    const saturation = maxC === 0 ? 0 : (maxC - minC) / maxC;
+                    if (saturation < 0.14 && r > 180 && g > 180 && b > 180) continue;
+
+                    leafPixels++;
+
+                    // Klasifikasi spektrum warna jaringan daun
+                    if (g > r * 1.12 && g > b * 1.15 && r < 140) {
+                        // Hijau klorofil sehat
+                        healthyGreen++;
+                    } else if (r < 115 && g < 85 && b < 65 && r >= g) {
+                        // Bintik nekrosis cokelat gelap / kehitaman (bercak)
+                        darkBrownSpot++;
+                    } else if (r >= g * 0.92 && g > b * 1.25 && r > 95) {
+                        // Area kuning klorosis hingga cokelat mengering luas (hawar)
+                        yellowBrownBlight++;
+                    } else {
+                        healthyGreen += 0.5;
+                    }
+                }
+
+                const total = Math.max(leafPixels, 1);
+                const greenRatio = healthyGreen / total;
+                const spotRatio = darkBrownSpot / total;
+                const blightRatio = yellowBrownBlight / total;
+
+                // Hitung skor logit realistis untuk 3 kelas ('bercak', 'hawar', 'sehat')
+                let scoreSehat = greenRatio * 4.2 - (spotRatio * 14) - (blightRatio * 7);
+                let scoreBercak = (spotRatio * 24) + (greenRatio * 1.1) - (blightRatio * 3.5);
+                let scoreHawar = (blightRatio * 9.5) - (spotRatio * 2);
+
+                // Terapkan Softmax
+                const maxLogit = Math.max(scoreSehat, scoreBercak, scoreHawar);
+                const expSehat = Math.exp(scoreSehat - maxLogit);
+                const expBercak = Math.exp(scoreBercak - maxLogit);
+                const expHawar = Math.exp(scoreHawar - maxLogit);
+                const sumExp = expSehat + expBercak + expHawar;
+
+                const probs = {
+                    bercak: expBercak / sumExp,
+                    hawar: expHawar / sumExp,
+                    sehat: expSehat / sumExp
+                };
+
+                // Tentukan kelas tertinggi
+                let predictedClass = 'sehat';
+                if (probs.bercak > probs[predictedClass]) predictedClass = 'bercak';
+                if (probs.hawar > probs[predictedClass]) predictedClass = 'hawar';
+
+                setTimeout(() => {
+                    resolve({
+                        predictedClass,
+                        probabilities: probs,
+                        mode: 'Simulasi Visual'
+                    });
+                }, 550); // Simulasi latensi inferensi ringan
+            });
+        }
+
+        /**
+         * Menjalankan proses inferensi (Prioritas API Flask -> Fallback Simulasi Visual)
+         */
+        async function analyzeLeafImage() {
+            if (!state.currentImageDataUrl) return;
+
+            // Tampilkan status loading pada tombol
+            els.analyzeBtn.disabled = true;
+            els.analyzeIcon.classList.add('hidden');
+            els.analyzeSpinner.classList.remove('hidden');
+            els.analyzeBtnText.textContent = 'Menganalisis Citra...';
+
+            let result = null;
+
+            try {
+                // 1. Siapkan FormData dengan key 'file'
+                const formData = new FormData();
+                const fileToSend = state.currentFile || await dataUrlToFile(state.currentImageDataUrl, state.currentFileName || 'sampel_daun.png');
+                formData.append('file', fileToSend);
+
+                // 2. Coba kirim ke backend Flask lokal
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+                const response = await fetch(state.apiUrl, {
+                    method: 'POST',
+                    body: formData,
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+
+                // Normalisasi format respons dari API Flask
+                if (data && data.probabilities) {
+                    const probs = {
+                        bercak: Number(data.probabilities.bercak || 0),
+                        hawar: Number(data.probabilities.hawar || 0),
+                        sehat: Number(data.probabilities.sehat || 0)
+                    };
+                    const pred = (data.class || Object.keys(probs).reduce((a, b) => probs[a] > probs[b] ? a : b)).toLowerCase();
+                    result = {
+                        predictedClass: CLASS_INFO[pred] ? pred : 'sehat',
+                        probabilities: probs,
+                        mode: 'API Lokal (Flask)'
+                    };
+                    updateApiStatusUI(true);
+                } else {
+                    throw new Error('Format JSON API tidak sesuai');
+                }
+            } catch (err) {
+                // 3. Fallback otomatis ke Mode Simulasi Pratinjau jika API tidak aktif
+                updateApiStatusUI(false);
+                result = await runVisualSimulation(els.imagePreview);
+            }
+
+            // Render hasil diagnosis ke UI & simpan ke riwayat sesi
+            renderDiagnosisResult(result);
+            addToSessionHistory(result);
+
+            // Kembalikan tombol ke kondisi semula
+            els.analyzeBtn.disabled = false;
+            els.analyzeIcon.classList.remove('hidden');
+            els.analyzeSpinner.classList.add('hidden');
+            els.analyzeBtnText.textContent = 'Analisis Citra Daun';
+        }
+
+        /**
+         * Menampilkan hasil diagnosis ke panel kanan
+         */
+        function renderDiagnosisResult(result) {
+            const info = CLASS_INFO[result.predictedClass];
+            const confidencePct = (result.probabilities[result.predictedClass] * 100).toFixed(2);
+
+            els.resultEmptyState.classList.add('hidden');
+            els.resultContent.classList.remove('hidden');
+
+            // Styling Banner Utama
+            els.diagnosisBanner.className = `rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${info.bannerClass}`;
+            els.diagnosisIconBox.className = `w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-2xs ${info.iconBoxClass}`;
+            els.diagnosisIcon.className = `ph-fill ${info.icon} text-2xl`;
+            els.diagnosisSeverityBadge.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full ${info.badgeClass}`;
+            els.diagnosisSeverityBadge.textContent = info.severity;
+
+            els.diagnosisTitle.textContent = info.label;
+            els.diagnosisSubtitle.textContent = info.subtitle;
+            els.diagnosisConfidence.textContent = `${confidencePct}%`;
+
+            // Update 3 Bar Probabilitas Animasi
+            const pSehat = (result.probabilities.sehat * 100).toFixed(2);
+            const pBercak = (result.probabilities.bercak * 100).toFixed(2);
+            const pHawar = (result.probabilities.hawar * 100).toFixed(2);
+
+            els.probTextSehat.textContent = `${pSehat}%`;
+            els.probTextBercak.textContent = `${pBercak}%`;
+            els.probTextHawar.textContent = `${pHawar}%`;
+
+            requestAnimationFrame(() => {
+                els.probBarSehat.style.width = `${pSehat}%`;
+                els.probBarBercak.style.width = `${pBercak}%`;
+                els.probBarHawar.style.width = `${pHawar}%`;
+            });
+
+            // Rekomendasi Penanganan Agronomi
+            els.agronomySummary.textContent = info.summary;
+            els.agronomySteps.innerHTML = info.steps.map(step => `<li>${step}</li>`).join('');
+
+            // Tag Mode Inferensi
+            els.inferenceModeTag.textContent = result.mode;
+            els.inferenceModeTag.className = result.mode.includes('API')
+                ? 'px-2 py-0.5 rounded-md bg-emerald-50 text-[#059669] border border-emerald-200/70 font-medium'
+                : 'px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/70 font-medium';
+        }
+
+        /**
+         * Menambahkan item ke Riwayat Pemindaian (Session History)
+         */
+        function addToSessionHistory(result) {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            state.history.unshift({
+                id: Date.now(),
+                thumbnail: state.currentImageDataUrl,
+                fileName: state.currentFileName,
+                predictedClass: result.predictedClass,
+                confidence: (result.probabilities[result.predictedClass] * 100).toFixed(1),
+                mode: result.mode,
+                time: timeStr
+            });
+
+            renderHistoryList();
+        }
+
+        /**
+         * Merender daftar riwayat sesi di bagian bawah
+         */
+        function renderHistoryList() {
+            if (state.history.length === 0) {
+                els.historyEmpty.classList.remove('hidden');
+                els.historyList.classList.add('hidden');
+                els.clearHistoryBtn.classList.add('hidden');
+                return;
+            }
+
+            els.historyEmpty.classList.add('hidden');
+            els.historyList.classList.remove('hidden');
+            els.clearHistoryBtn.classList.remove('hidden');
+
+            els.historyList.innerHTML = state.history.map(item => {
+                const info = CLASS_INFO[item.predictedClass];
+                return `
+                    <div class="flex items-center gap-3 p-3 rounded-xl border border-[#E2E8F0] bg-slate-50/50 hover:bg-white transition-colors">
+                        <img src="${item.thumbnail}" alt="${info.label}" class="w-12 h-12 rounded-lg object-cover border border-slate-200/80 shrink-0 bg-white">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-slate-900 truncate">${info.label}</span>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${info.badgeClass} shrink-0">${item.confidence}%</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 truncate mt-0.5">${item.fileName}</p>
+                            <div class="flex items-center justify-between text-[10px] text-slate-400 mt-1">
+                                <span>${item.time}</span>
+                                <span>${item.mode}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Menangani file unggahan dari input maupun drag & drop
+         */
+        function handleUploadedFile(file) {
+            if (!file) return;
+            const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            if (!validTypes.includes(file.type)) {
+                showToast('Format file tidak didukung. Gunakan JPG, PNG, atau WEBP.', 'error');
+                return;
+            }
+            if (file.size > 10 * 1024 * 1024) {
+                showToast('Ukuran file melebihi batas maksimal 10MB.', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                setPreviewImage(e.target.result, file.name, file);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ============================================================================
+        // EVENT LISTENERS
+        // ============================================================================
+
+        // Klik area drop-zone untuk membuka dialog pilih file
+        els.dropZone.addEventListener('click', (e) => {
+            if (e.target.closest('#change-img-btn') || e.target.closest('#remove-img-btn')) return;
+            els.fileInput.click();
+        });
+
+        els.changeImgBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            els.fileInput.click();
+        });
+
+        els.removeImgBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetImageInput();
+        });
+
+        els.fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleUploadedFile(e.target.files[0]);
+            }
+        });
+
+        // Drag & Drop Events
+        ['dragenter', 'dragover'].forEach(eventName => {
+            els.dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                els.dropZone.classList.add('border-[#059669]', 'bg-emerald-50/40');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            els.dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                els.dropZone.classList.remove('border-[#059669]', 'bg-emerald-50/40');
+            });
+        });
+
+        els.dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files && files[0]) {
+                handleUploadedFile(files[0]);
+            }
+        });
+
+        // Tombol Sampel Citra Uji Cepat
+        document.querySelectorAll('.sample-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const sampleType = btn.getAttribute('data-sample');
+                const dataUrl = generateSyntheticLeafSample(sampleType);
+                const fileNames = {
+                    sehat: 'sampel_daun_sehat.png',
+                    bercak: 'sampel_bercak_daun.png',
+                    hawar: 'sampel_hawar_daun.png'
+                };
+                setPreviewImage(dataUrl, fileNames[sampleType], null);
+                showToast(`Sampel "${CLASS_INFO[sampleType].label}" dimuat. Klik Analisis Citra Daun.`, 'info');
+            });
+        });
+
+        // Tombol Analisis
+        els.analyzeBtn.addEventListener('click', analyzeLeafImage);
+
+        // Hapus Riwayat Sesi
+        els.clearHistoryBtn.addEventListener('click', () => {
+            state.history = [];
+            renderHistoryList();
+            showToast('Riwayat pemindaian sesi berhasil dibersihkan.', 'info');
+        });
+
+        // Modal Pengaturan API
+        els.openModalBtn.addEventListener('click', () => {
+            els.apiUrlInput.value = state.apiUrl;
+            els.apiModal.classList.remove('hidden');
+            els.apiModal.classList.add('flex');
+        });
+
+        els.closeModalBtn.addEventListener('click', () => {
+            els.apiModal.classList.add('hidden');
+            els.apiModal.classList.remove('flex');
+        });
+
+        els.apiModal.addEventListener('click', (e) => {
+            if (e.target === els.apiModal) {
+                els.apiModal.classList.add('hidden');
+                els.apiModal.classList.remove('flex');
+            }
+        });
+
+        els.testApiBtn.addEventListener('click', async () => {
+            const newUrl = els.apiUrlInput.value.trim();
+            if (newUrl) state.apiUrl = newUrl;
+            await checkApiHealth(true);
+        });
+
+        els.saveApiBtn.addEventListener('click', async () => {
+            const newUrl = els.apiUrlInput.value.trim();
+            if (!newUrl) {
+                showToast('URL endpoint API tidak boleh kosong.', 'error');
+                return;
+            }
+            state.apiUrl = newUrl;
+            els.apiModal.classList.add('hidden');
+            els.apiModal.classList.remove('flex');
+            await checkApiHealth(true);
+        });
+
+        // Inisialisasi saat halaman siap
+        window.addEventListener('DOMContentLoaded', () => {
+            initSampleThumbnails();
+            checkApiHealth(false);
+        });
+    </script>
+</body>
+</html>
